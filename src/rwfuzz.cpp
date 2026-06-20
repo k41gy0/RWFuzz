@@ -2,6 +2,7 @@
 
 #include <csignal>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <ios>
 #include <sys/types.h>
@@ -21,7 +22,72 @@
 #include <CLI/CLI.hpp>
 #include <sys/types.h>
 #include <vector>
+#include <sys/ipc.h>
+#include <sys/shm.h>
+#include <sys/stat.h>
 
+#define MAP_SIZE 65536
+
+class CoverageMap {
+private:
+  int shmid = -1;
+  uint8_t *ptr = nullptr;
+
+public:
+  CoverageMap() {
+    shmid = shmget(IPC_PRIVATE, MAP_SIZE, IPC_CREAT | IPC_EXCL | S_IRUSR | S_IWUSR);
+    if (shmid == -1) {
+      std::cerr << "shmget() failed" << std::endl;
+      exit(1);
+    }
+
+    void *addr = shmat(shmid, nullptr, 0);
+    if (addr == reinterpret_cast<uint8_t *>(-1)) {
+      std::cerr << "shmat() failed" << std::endl;
+    }
+    ptr = static_cast<uint8_t *>(addr);
+    std::memset(ptr, 0, MAP_SIZE);
+  }
+
+  int get_shmid() {
+    return shmid;
+  }
+
+  void clear() {
+    std::memset(ptr, 0, MAP_SIZE);
+  }
+
+  void delete_map() {
+    if (ptr != nullptr) {
+      if (shmdt(ptr) < 0) {
+	std::cerr << "shmdt(ptr) failed" << std::endl;
+	exit(1);
+      }
+      ptr = nullptr;
+    }
+    if (shmid > -1) {
+      if (shmctl(shmid, IPC_RMID, nullptr)) {
+	std::cerr << "shmctl(IPC_RMID) failed" << std::endl;
+	exit(1);
+      }
+      shmid = 0;
+    }
+  }
+
+  bool compare_maps(std::vector<uint8_t> &virginmap) {
+    bool newcovrage = false;
+
+    for (int i = 0; i < MAP_SIZE; i++) {
+      if (ptr[i] && virginmap[i]) {
+	newcovrage = true;
+	virginmap[i] = 0;
+	std::cerr << "[+]cov++" << std::endl;
+      }
+    }
+    
+    return newcovrage;
+  }
+};
 
 class Config {
 private:
@@ -179,7 +245,7 @@ void input_gen(Config &config) {
   }
 }
 
-int run_target(const Options &opt, const std::vector<uint8_t> &input) {
+int run_target(const Options &opt, const std::vector<uint8_t> &input, int shmid) {
   int pipefd[2];
 
   if (pipe(pipefd) < 0) {
@@ -212,6 +278,12 @@ int run_target(const Options &opt, const std::vector<uint8_t> &input) {
       nullptr
     };
 
+    std::string shmid_str = std::to_string(shmid);
+    if (setenv("SHM_ID", shmid_str.c_str(), 1) < 0) {
+      std::cerr << "setenv() failed" << std::endl;
+      exit(1);
+    }
+    
     execvp(argv[0], argv);
 
     std::cerr << "execvp() fail" << std::endl;
@@ -298,10 +370,10 @@ bool save_file(const std::filesystem::path &dir, const std::string& filename, co
   return true;
 }
 
-bool input_eval(const Options &opt, const Config &config) {
+bool input_eval(const Options &opt, const Config &config, int shmid) {
   static int count = 0;
   
-  int status = run_target(opt, config.ref_seed());
+  int status = run_target(opt, config.ref_seed(), shmid);
 
   bool result = bug_oracle(status);
 
@@ -312,7 +384,7 @@ bool input_eval(const Options &opt, const Config &config) {
     if (!save_file(opt.output_dir, filename, config.ref_seed())) {
       std::cerr << "failed to save file" << std::endl;
     }
-    exit(0);
+    exit(0); //fixme
   }
   std::cout << "fuzz..." << count << std::endl;
   count++;
@@ -328,6 +400,9 @@ int main(int argc, char const **argv) {
 
   std::queue<Config> queue;
 
+  CoverageMap coveragemap;
+  std::vector<uint8_t> virgin_map(MAP_SIZE, 0xff);
+  
   //preprocess & init seed eval
   preprocess(queue, opt);
   while(1) {
@@ -346,11 +421,15 @@ int main(int argc, char const **argv) {
     input_gen(config);
     
     //input_eval
-    input_eval(opt, config);
+    coveragemap.clear();
+    input_eval(opt, config, coveragemap.get_shmid());
     
     //conf_update feedback&update
+    bool has_new_cov = coveragemap.compare_maps(virgin_map);
     queue.push(config);
   }
+
+  
   
   return 0;
 }
