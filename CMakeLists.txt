@@ -22,6 +22,8 @@ add_executable(rwfuzz
     src/rwfuzz-coveragemap.cpp
     src/rwfuzz-config.cpp
     src/rwfuzz-corpus.cpp
+    src/rwfuzz-scheduler.cpp
+    src/rwfuzz-mutator.cpp
 )
 
 target_include_directories(rwfuzz

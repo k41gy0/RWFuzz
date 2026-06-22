@@ -9,12 +9,13 @@
 - bitmapによるcoverage guided fuzzing
 - corpusの実装
 - preprocessの実装
+- ファイルの分割
 
 ## TODO
 - inputの親子関係の記録
 - stdinからの入力以外への対応
 - timeoutの実装
-- ファイルの分割
+- 各ソースファイルのincludeの整理整頓
 
 ## 余力があったらやりたい
 - fork serverによる高速化

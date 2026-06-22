@@ -2,6 +2,8 @@
 #include "rwfuzz-coveragemap.hpp"
 #include "rwfuzz-config.hpp"
 #include "rwfuzz-corpus.hpp"
+#include "rwfuzz-scheduler.hpp"
+#include "rwfuzz-mutator.hpp"
 
 #include <csignal>
 #include <cstdlib>
@@ -28,92 +30,6 @@
 #include <sys/shm.h>
 #include <sys/stat.h>
 
-
-class Scheduler {
-private:
-  std::size_t idx = 0;
-
-public:
-  Config schedule(Corpus &corpus) {
-    if (corpus.empty()) {
-      std::cerr << "[!]Corpus is empty!!" << std::endl;
-      exit(1);
-    }
-
-    if (idx >= corpus.size()) {
-      idx = 0;
-    }
-    
-    Config config = corpus.get_clone(idx);
-    idx++;
-
-    return config;
-  }
-};
-
-class Mutator {
-private:
-  std::random_device rd;
-  std::mt19937 rng;
-
-  std::optional<std::size_t> random_index(const std::vector<uint8_t> &buffer) {
-    if (buffer.empty()) {
-      return std::nullopt;
-    }
-
-    std::uniform_int_distribution<int> dist(0, buffer.size() - 1);
-    return dist(rng);
-  }
-
-  uint8_t random_byte() {
-    std::uniform_int_distribution<int> dist(0, 255);
-    return static_cast<uint8_t>(dist(rng));
-  }
-  
-public:
-  Mutator(): rng(rd()) {}
-  
-  void mutate_random(std::vector<uint8_t> &buffer) {
-    std::optional<std::size_t> idx = random_index(buffer);
-    if(!idx) {
-      return;
-    }
-    buffer[idx.value()] = random_byte();
-  }
-
-  void mutate_xor(std::vector<uint8_t> &buffer) {
-    std::optional<std::size_t> idx = random_index(buffer);
-    if(!idx) {
-      return;
-    }
-    buffer[idx.value()] ^= random_byte();
-  }
-
-  void mutate_insert(std::vector<uint8_t> &buffer) {
-    std::optional<std::size_t> idx = random_index(buffer);
-    if(!idx) {
-      buffer.insert(buffer.begin(), random_byte());
-      return;
-    }
-    buffer.insert(buffer.begin() + static_cast<std::ptrdiff_t>(idx.value()), random_byte());
-  }
-
-  void mutate_delete(std::vector<uint8_t> &buffer) {
-    std::optional<std::size_t> idx = random_index(buffer);
-    if(!idx) {
-      return;
-    }
-    buffer.erase(buffer.begin() + static_cast<std::ptrdiff_t>(idx.value()));
-  }
-
-  void mutate_flip(std::vector<uint8_t> &buffer) {
-    std::optional<std::size_t> idx = random_index(buffer);
-    if(!idx) {
-      return;
-    }
-    buffer[idx.value()] ^= 0xff;
-  }
-};
 
 void input_gen(Config &config) {
   std::random_device rd;
