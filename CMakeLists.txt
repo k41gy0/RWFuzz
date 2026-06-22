@@ -19,6 +19,9 @@ FetchContent_MakeAvailable(CLI11)
 add_executable(rwfuzz
     src/rwfuzz.cpp
     src/options.cpp
+    src/rwfuzz-coveragemap.cpp
+    src/rwfuzz-config.cpp
+    src/rwfuzz-corpus.cpp
 )
 
 target_include_directories(rwfuzz

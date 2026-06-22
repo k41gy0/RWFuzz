@@ -1,4 +1,7 @@
 #include "options.hpp"
+#include "rwfuzz-coveragemap.hpp"
+#include "rwfuzz-config.hpp"
+#include "rwfuzz-corpus.hpp"
 
 #include <csignal>
 #include <cstdlib>
@@ -16,7 +19,6 @@
 #include <iostream>
 #include <optional>
 #include <ostream>
-#include <queue>
 #include <random>
 #include <string>
 #include <CLI/CLI.hpp>
@@ -26,126 +28,28 @@
 #include <sys/shm.h>
 #include <sys/stat.h>
 
-#define MAP_SIZE 65536
 
-class CoverageMap {
+class Scheduler {
 private:
-  int shmid = -1;
-  uint8_t *ptr = nullptr;
+  std::size_t idx = 0;
 
 public:
-  CoverageMap() {
-    shmid = shmget(IPC_PRIVATE, MAP_SIZE, IPC_CREAT | IPC_EXCL | S_IRUSR | S_IWUSR);
-    if (shmid == -1) {
-      std::cerr << "shmget() failed" << std::endl;
+  Config schedule(Corpus &corpus) {
+    if (corpus.empty()) {
+      std::cerr << "[!]Corpus is empty!!" << std::endl;
       exit(1);
     }
 
-    void *addr = shmat(shmid, nullptr, 0);
-    if (addr == reinterpret_cast<uint8_t *>(-1)) {
-      std::cerr << "shmat() failed" << std::endl;
-    }
-    ptr = static_cast<uint8_t *>(addr);
-    std::memset(ptr, 0, MAP_SIZE);
-  }
-
-  int get_shmid() {
-    return shmid;
-  }
-
-  void clear() {
-    std::memset(ptr, 0, MAP_SIZE);
-  }
-
-  void delete_map() {
-    if (ptr != nullptr) {
-      if (shmdt(ptr) < 0) {
-	std::cerr << "shmdt(ptr) failed" << std::endl;
-	exit(1);
-      }
-      ptr = nullptr;
-    }
-    if (shmid > -1) {
-      if (shmctl(shmid, IPC_RMID, nullptr)) {
-	std::cerr << "shmctl(IPC_RMID) failed" << std::endl;
-	exit(1);
-      }
-      shmid = 0;
-    }
-  }
-
-  bool compare_maps(std::vector<uint8_t> &virginmap) {
-    bool newcovrage = false;
-
-    for (int i = 0; i < MAP_SIZE; i++) {
-      if (ptr[i] && virginmap[i]) {
-	newcovrage = true;
-	virginmap[i] = 0;
-	std::cerr << "[+]cov++" << std::endl;
-      }
+    if (idx >= corpus.size()) {
+      idx = 0;
     }
     
-    return newcovrage;
+    Config config = corpus.get_clone(idx);
+    idx++;
+
+    return config;
   }
 };
-
-class Config {
-private:
-  std::vector<uint8_t> seed;
-
-public:
-  bool read_config(const std::string& path) {
-    std::ifstream ifs(path, std::ios::binary);
-    if (!ifs) {
-      return false;
-    }
-
-    ifs.seekg(0, std::ios::end);
-    const std::streampos size = ifs.tellg();
-    if (size < 0) {
-      return false;
-    }
-
-    ifs.seekg(0, std::ios::beg);
-
-    seed.resize(static_cast<std::size_t>(size));
-
-    if (!seed.empty()) { 
-      ifs.read(reinterpret_cast<char *>(seed.data()), size);
-      if (!ifs) {
-	seed.clear();
-	return false;
-      }
-    }
-
-    return true;
-  }
-
-  std::vector<uint8_t>& mutation_seed() {
-    return seed;
-  }
-
-  const std::vector<std::uint8_t>& ref_seed() const {
-        return seed;
-  }
-};
-
-void preprocess(std::queue<Config> &queue, const Options &opt) {
-  Config tmp;
-  tmp.read_config(opt.seed_dir);
-  queue.push(tmp);
-}
-
-std::optional<Config> schedule(std::queue<Config> &queue) {
-  if (queue.empty()) {
-    return std::nullopt;
-  }
-  
-  Config tmp = queue.front();
-  queue.pop();
-
-  return tmp;
-}
 
 class Mutator {
 private:
@@ -391,26 +295,38 @@ bool input_eval(const Options &opt, const Config &config, int shmid) {
   return result;
 }
 
+void preprocess(Corpus &corpus, const Options &opt, CoverageMap &coveragemap, std::vector<uint8_t> &virginmap) {
+  Config tmp;
+  tmp.read_config(opt.seed_dir);
+
+  coveragemap.clear();
+  input_eval(opt, tmp, coveragemap.get_shmid());
+  bool _cov = coveragemap.compare_maps(virginmap);
+  
+  corpus.add_config(tmp);
+}
+
 int main(int argc, char const **argv) {
   CLI::App app{"RWFuzz"};
   Options opt;
 
   setup_options(app, opt);
   CLI11_PARSE(app, argc, argv);
-
-  std::queue<Config> queue;
-
+  
   CoverageMap coveragemap;
-  std::vector<uint8_t> virgin_map(MAP_SIZE, 0xff);
+  std::vector<uint8_t> virginmap(MAP_SIZE, 0xff);
+
+  Corpus corpus;
+  Scheduler scheduler;
   
   //preprocess & init seed eval
-  preprocess(queue, opt);
+  preprocess(corpus, opt, coveragemap, virginmap);
   while(1) {
     //timeout
     
     
     //schedule
-    std::optional<Config> next = schedule(queue);
+    std::optional<Config> next = scheduler.schedule(corpus);
     if(!next) {
       std::cerr << "queue is empty!" << std::endl;
       exit(1);
@@ -425,8 +341,10 @@ int main(int argc, char const **argv) {
     input_eval(opt, config, coveragemap.get_shmid());
     
     //conf_update feedback&update
-    bool has_new_cov = coveragemap.compare_maps(virgin_map);
-    queue.push(config);
+    bool has_new_cov = coveragemap.compare_maps(virginmap);
+    if (has_new_cov) {
+      corpus.add_config(config);
+    }
   }
 
   

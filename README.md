@@ -4,17 +4,17 @@
 
 ## 現時点の進捗
 - black box fuzzerとしての実装
-- greybox fuzzerとしての実装に向けた計装機構の実装
+- target側の計装機構の実装
 - coverage取得機構の実装
-
-## TODO
-- greybox fuzzerとしての実装
-- inputの親子関係の記録
 - bitmapによるcoverage guided fuzzing
-- stdinからの入力以外への対応
 - corpusの実装
 - preprocessの実装
+
+## TODO
+- inputの親子関係の記録
+- stdinからの入力以外への対応
 - timeoutの実装
+- ファイルの分割
 
 ## 余力があったらやりたい
 - fork serverによる高速化
