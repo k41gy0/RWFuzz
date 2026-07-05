@@ -12,6 +12,6 @@ bool Corpus::empty () const {
   return configs.empty();
 }
 
-Config Corpus::get_clone(std::size_t idx) const {
-  return configs.at(idx).clone_for_mutation();
+Config Corpus::get_clone(std::size_t idx, int clone_id) const {
+  return configs.at(idx).clone_for_mutation(clone_id);
 }

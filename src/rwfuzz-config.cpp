@@ -40,8 +40,18 @@ const std::vector<std::uint8_t>& Config::ref_seed() const {
   return seed;
 }
 
-Config Config::clone_for_mutation() const {
+Config Config::clone_for_mutation(int child_id) const {
   Config child;
   child.seed = seed;
+  child.parent = id;
+  child.id = child_id;
   return child;
+}
+
+int Config::get_parent() const {
+  return parent;
+}
+
+int Config::get_id() const {
+  return id;
 }

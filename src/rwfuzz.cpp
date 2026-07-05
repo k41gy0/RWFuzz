@@ -195,7 +195,7 @@ bool input_eval(const Options &opt, const Config &config, int shmid) {
   if (result) {
     //TODO save the crash input
     std::cout << "crash!!" << std::endl;
-    std::string filename = "crash_" + std::to_string(count);
+    std::string filename = "crash_" + std::to_string(count) + "_parent_" + std::to_string(config.get_parent()) + "_id_" + std::to_string(config.get_id());
     if (!save_file(opt.output_dir, filename, config.ref_seed())) {
       std::cerr << "failed to save file" << std::endl;
     }
