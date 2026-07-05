@@ -1,24 +1,9 @@
 #include "rwfuzz-config.hpp"
 
-#include <csignal>
-#include <cstdlib>
-#include <cstring>
-#include <ios>
-#include <sys/types.h>
-#include <sys/wait.h>
-#include <unistd.h>
 #include <cstddef>
-#include <cstdint>
 #include <fstream>
-#include <iosfwd>
-#include <iostream>
-#include <string>
-#include <CLI/CLI.hpp>
-#include <sys/types.h>
-#include <vector>
-#include <sys/ipc.h>
-#include <sys/shm.h>
-#include <sys/stat.h>
+#include <ios>
+
 
 bool Config::read_config(const std::string& path) {
   std::ifstream ifs(path, std::ios::binary);

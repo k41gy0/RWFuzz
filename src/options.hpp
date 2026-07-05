@@ -1,7 +1,10 @@
 #pragma once
 
 #include <string>
-#include <CLI/CLI.hpp>
+
+namespace CLI {
+  class App;
+}
 
 struct Options {
   std::string seed_dir;

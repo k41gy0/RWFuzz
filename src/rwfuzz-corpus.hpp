@@ -2,6 +2,9 @@
 
 #include "rwfuzz-config.hpp"
 
+#include <cstddef>
+#include <vector>
+
 class Corpus {
 private:
   std::vector<Config> configs;

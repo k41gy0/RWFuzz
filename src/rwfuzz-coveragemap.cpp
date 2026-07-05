@@ -1,17 +1,10 @@
 #include "rwfuzz-coveragemap.hpp"
 
-#include <csignal>
+
 #include <cstdlib>
 #include <cstring>
-#include <sys/types.h>
-#include <sys/wait.h>
-#include <unistd.h>
-#include <cstdint>
-#include <iosfwd>
 #include <iostream>
-#include <ostream>
-#include <sys/types.h>
-#include <vector>
+
 #include <sys/ipc.h>
 #include <sys/shm.h>
 #include <sys/stat.h>

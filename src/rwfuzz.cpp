@@ -5,30 +5,25 @@
 #include "rwfuzz-scheduler.hpp"
 #include "rwfuzz-mutator.hpp"
 
+#include <CLI/CLI.hpp>
+
 #include <csignal>
 #include <cstdlib>
-#include <cstring>
-#include <filesystem>
-#include <ios>
-#include <sys/types.h>
-#include <sys/wait.h>
-#include <system_error>
-#include <unistd.h>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
-#include <iosfwd>
 #include <iostream>
+#include <ios>
 #include <optional>
-#include <ostream>
 #include <random>
 #include <string>
-#include <CLI/CLI.hpp>
-#include <sys/types.h>
+#include <system_error>
 #include <vector>
-#include <sys/ipc.h>
-#include <sys/shm.h>
-#include <sys/stat.h>
+
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 
 void input_gen(Config &config) {

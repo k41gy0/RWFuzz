@@ -1,6 +1,6 @@
 # RWFuzz
 
-素人の手作業コーディングによる、温かみの有る伝統工芸品のようなFuzzer
+素人の手作業コーディングによる、温かみの有るFuzzer
 
 ## 現時点の進捗
 - black box fuzzerとしての実装
@@ -10,12 +10,13 @@
 - corpusの実装
 - preprocessの実装
 - ファイルの分割
+- 各ソースファイルのincludeの整理整頓
 
 ## TODO
 - inputの親子関係の記録
 - stdinからの入力以外への対応
 - timeoutの実装
-- 各ソースファイルのincludeの整理整頓
+
 
 ## 余力があったらやりたい
 - fork serverによる高速化
